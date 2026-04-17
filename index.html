@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Daily Focus</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>◎</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.9/babel.min.js"></script>
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<style>
+/* ═══════ THEME SYSTEM ═══════ */
+:root, [data-theme="light"] {
+  --bg: #FAF8F5; --surface: #FFFFFF; --surface-alt: #F5F2EE;
+  --border: #E8E4DF; --border-light: #F0ECE7;
+  --text: #2C2520; --text-secondary: #8A8279; --text-tertiary: #B5AEA5;
+  --accent: #C8923C; --accent-light: #F5EBD9; --accent-glow: #C8923C22;
+  --done: #5B8C5A; --done-light: #E8F0E8;
+  --skip: #9E9E9E; --skip-light: #F0F0F0;
+  --progress: #3B7DD8; --progress-light: #E0ECF8;
+  --danger: #C25B4E; --danger-light: #FAE8E6;
+  --carried: #8B6DB0; --carried-light: #F0EBF5;
+  --shadow-sm: 0 1px 3px rgba(44,37,32,0.04);
+  --shadow-md: 0 4px 12px rgba(44,37,32,0.06);
+  --shadow-lg: 0 8px 30px rgba(44,37,32,0.1);
+  --radius: 10px; --radius-lg: 16px;
+  --focus-bg: #FAF8F5;
+}
+[data-theme="dark"] {
+  --bg: #1A1816; --surface: #242220; --surface-alt: #2E2B28;
+  --border: #3D3935; --border-light: #332F2B;
+  --text: #E8E4DF; --text-secondary: #9E9890; --text-tertiary: #6B655D;
+  --accent: #D4A24E; --accent-light: #3D3222; --accent-glow: #D4A24E22;
+  --done: #6BA069; --done-light: #253225;
+  --skip: #7A7A7A; --skip-light: #2A2A2A;
+  --progress: #5A9AE8; --progress-light: #1E2D3E;
+  --danger: #D4736A; --danger-light: #3A2220;
+  --carried: #A085C0; --carried-light: #2D2538;
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.2);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.3);
+  --shadow-lg: 0 8px 30px rgba(0,0,0,0.4);
+  --focus-bg: #1A1816;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body, html { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background 0.3s, color 0.3s; }
+.app-container { max-width: 680px; margin: 0 auto; padding: 32px 20px 80px; }
+
+/* Header */
+.app-header { text-align: center; margin-bottom: 6px; }
+.app-title { font-family: 'Instrument Serif', serif; font-size: 36px; font-weight: 400; letter-spacing: -0.5px; margin-bottom: 2px; }
+.app-date { font-size: 13px; color: var(--text-tertiary); letter-spacing: 1.5px; text-transform: uppercase; }
+
+/* Top bar with settings gear */
+.top-bar { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-bottom: 4px; }
+.icon-btn { background: none; border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; cursor: pointer; color: var(--text-secondary); font-size: 16px; transition: all 0.15s; font-family: inherit; }
+.icon-btn:hover { background: var(--surface-alt); color: var(--text); }
+.icon-btn.active { background: var(--accent-light); color: var(--accent); border-color: var(--accent); }
+
+/* Firebase auth bar */
+.auth-bar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: var(--text-tertiary); }
+.auth-bar button { font-size: 11px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-secondary); cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s; }
+.auth-bar button:hover { background: var(--surface-alt); color: var(--text); }
+.auth-bar .signin-btn { border-color: var(--accent); color: var(--accent); }
+.auth-bar .signin-btn:hover { background: var(--accent-light); }
+.sync-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+.sync-dot.synced { background: var(--done); box-shadow: 0 0 4px var(--done); }
+.sync-dot.local { background: var(--text-tertiary); }
+
+/* Storage toolbar */
+.storage-toolbar { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 20px; padding: 6px 12px; flex-wrap: wrap; }
+.storage-status { font-size: 11px; color: var(--text-tertiary); display: flex; align-items: center; gap: 5px; margin-right: 4px; }
+.storage-dot { width: 6px; height: 6px; border-radius: 50%; }
+.storage-dot.connected { background: var(--done); box-shadow: 0 0 4px var(--done); }
+.storage-dot.disconnected { background: var(--text-tertiary); }
+.storage-btn { font-size: 11px; padding: 4px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-secondary); cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s; white-space: nowrap; }
+.storage-btn:hover { background: var(--surface-alt); color: var(--text); }
+.storage-btn.primary { border-color: var(--accent); color: var(--accent); }
+.storage-btn.primary:hover { background: var(--accent-light); }
+.import-input { display: none; }
+
+/* Toast */
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 500; z-index: 400; animation: toastIn 0.3s ease, toastOut 0.3s ease 2.2s forwards; box-shadow: var(--shadow-lg); white-space: nowrap; }
+@keyframes toastIn { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+@keyframes toastOut { from { opacity: 1; } to { opacity: 0; } }
+
+/* Stats */
+.stats-bar { display: flex; gap: 12px; margin-bottom: 24px; }
+.stat-card { flex: 1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.stat-label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; font-weight: 500; }
+.stat-value { font-family: 'Instrument Serif', serif; font-size: 26px; }
+.stat-value .stat-unit { font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text-tertiary); margin-left: 2px; }
+.progress-bar-bg { height: 4px; background: var(--border-light); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.progress-bar-fill { height: 100%; background: var(--done); border-radius: 2px; transition: width 0.5s ease; }
+
+/* Tabs */
+.tabs { display: flex; gap: 0; margin-bottom: 20px; background: var(--surface-alt); border-radius: var(--radius); padding: 3px; border: 1px solid var(--border-light); }
+.tab-btn { flex: 1; background: none; border: none; padding: 9px 12px; font-size: 13px; font-weight: 500; color: var(--text-secondary); cursor: pointer; border-radius: 8px; transition: all 0.2s; font-family: inherit; }
+.tab-btn.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
+
+/* Blocks */
+.blocks-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+.block-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-sm); transition: all 0.2s; position: relative; }
+.block-card:hover { box-shadow: var(--shadow-md); border-color: var(--text-tertiary); }
+.block-card.is-active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow-md); }
+.block-card.is-nudge { animation: nudgePulse 2.5s ease-in-out infinite; }
+@keyframes nudgePulse { 0%,100% { box-shadow: 0 0 0 0 var(--accent-glow), var(--shadow-sm); } 50% { box-shadow: 0 0 0 6px var(--accent-glow), 0 0 20px var(--accent-glow), var(--shadow-md); } }
+.block-card.status-done { border-left: 3px solid var(--done); }
+.block-card.status-skipped { border-left: 3px solid var(--skip); opacity: 0.65; }
+.block-card.status-inprogress { border-left: 3px solid var(--progress); }
+.block-top-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.block-title-row { display: flex; align-items: center; gap: 8px; flex: 1; }
+.block-title { font-weight: 600; font-size: 15px; flex: 1; }
+.block-card.status-done .block-title { text-decoration: line-through; color: var(--text-secondary); }
+.block-duration { font-size: 11px; color: var(--text-tertiary); background: var(--surface-alt); padding: 1px 7px; border-radius: 4px; font-weight: 500; flex-shrink: 0; }
+.block-time { font-size: 12px; color: var(--text-tertiary); margin-top: 3px; }
+.block-notes { font-size: 13px; color: var(--text-secondary); margin-top: 5px; font-weight: 300; line-height: 1.5; }
+.block-category { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 600; margin-top: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.cat-deep-work { background: #E8D5F5; color: #6B3FA0; }
+.cat-admin { background: #D5EBF5; color: #2D6B8A; }
+.cat-personal { background: #F5E6D5; color: #8A6B2D; }
+.cat-health { background: #D5F5E0; color: #2D8A4A; }
+.cat-learning { background: #F5D5D5; color: #8A2D2D; }
+[data-theme="dark"] .cat-deep-work { background: #2D2040; color: #B88AE0; }
+[data-theme="dark"] .cat-admin { background: #1E2D38; color: #6AAFDB; }
+[data-theme="dark"] .cat-personal { background: #382D1E; color: #DBAF6A; }
+[data-theme="dark"] .cat-health { background: #1E3828; color: #6ADB8A; }
+[data-theme="dark"] .cat-learning { background: #381E1E; color: #DB6A6A; }
+
+.block-status-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+.badge-not-started { background: var(--surface-alt); color: var(--text-secondary); }
+.badge-in-progress { background: var(--progress-light); color: var(--progress); }
+.badge-done { background: var(--done-light); color: var(--done); }
+.badge-skipped { background: var(--skip-light); color: var(--skip); }
+.carried-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--carried); background: var(--carried-light); padding: 2px 8px; border-radius: 12px; margin-top: 5px; font-weight: 500; }
+.block-actions { display: flex; gap: 4px; margin-top: 8px; flex-wrap: wrap; }
+.block-action-btn { font-size: 11px; padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text-secondary); cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s; }
+.block-action-btn:hover { background: var(--surface-alt); color: var(--text); }
+.block-action-btn.focus-btn { border-color: var(--accent); color: var(--accent); }
+.block-action-btn.focus-btn:hover { background: var(--accent-light); }
+.block-action-btn.danger:hover { background: var(--danger-light); color: var(--danger); border-color: var(--danger); }
+
+/* Gap warning */
+.gap-warning { display: flex; align-items: center; gap: 6px; padding: 6px 14px; font-size: 11px; color: var(--text-tertiary); font-style: italic; }
+
+/* Nudge */
+.nudge-banner { background: var(--accent-light); border: 1px solid var(--accent); border-radius: var(--radius); padding: 12px 18px; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--accent); font-weight: 500; animation: slideIn 0.3s ease; opacity: 0.9; }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Now indicator */
+.now-indicator { display: flex; align-items: center; gap: 8px; padding: 0 4px; height: 0; position: relative; z-index: 2; margin: -4px 0; }
+.now-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 6px var(--accent); }
+.now-line { flex: 1; height: 1.5px; background: var(--accent); opacity: 0.5; }
+.now-label { font-size: 11px; color: var(--accent); font-weight: 600; }
+
+/* Add block */
+.add-block-btn { width: 100%; padding: 14px; border: 1.5px dashed var(--border); border-radius: var(--radius); background: none; color: var(--text-tertiary); font-size: 13px; font-weight: 500; cursor: pointer; font-family: inherit; transition: all 0.2s; }
+.add-block-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-glow); }
+
+/* Modals */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.modal { background: var(--surface); border-radius: var(--radius-lg); padding: 28px; width: 100%; max-width: 480px; box-shadow: var(--shadow-lg); animation: modalSlide 0.25s ease; max-height: 90vh; overflow-y: auto; }
+@keyframes modalSlide { from { opacity: 0; transform: translateY(12px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.modal-title { font-family: 'Instrument Serif', serif; font-size: 22px; margin-bottom: 20px; }
+.form-group { margin-bottom: 14px; }
+.form-label { display: block; font-size: 12px; color: var(--text-secondary); margin-bottom: 5px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.5px; }
+.form-input, .form-select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit; color: var(--text); background: var(--surface); outline: none; transition: border-color 0.15s; }
+.form-input:focus, .form-select:focus { border-color: var(--accent); }
+.form-textarea { resize: vertical; min-height: 60px; }
+.time-row { display: flex; gap: 10px; align-items: center; }
+.time-row .form-group { flex: 1; }
+.time-row .time-sep { color: var(--text-tertiary); padding-top: 22px; font-weight: 300; }
+.modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; }
+.btn { padding: 9px 20px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; border: none; font-family: inherit; transition: all 0.15s; }
+.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-secondary { background: var(--surface-alt); color: var(--text-secondary); border: 1px solid var(--border); }
+.btn-secondary:hover { background: var(--border-light); color: var(--text); }
+.btn-danger { background: var(--danger-light); color: var(--danger); }
+.btn-danger:hover { background: var(--danger); color: #fff; }
+.btn-sm { padding: 6px 14px; font-size: 12px; }
+
+/* Focus Mode */
+.focus-overlay { position: fixed; inset: 0; background: var(--focus-bg); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px; animation: focusFadeIn 0.4s ease; flex-direction: column; }
+@keyframes focusFadeIn { from { opacity: 0; } to { opacity: 1; } }
+.focus-card { max-width: 540px; width: 100%; text-align: center; }
+.focus-exit { position: absolute; top: 24px; right: 28px; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 8px 16px; font-size: 13px; color: var(--text-secondary); cursor: pointer; font-family: inherit; font-weight: 500; }
+.focus-exit:hover { background: var(--surface-alt); color: var(--text); }
+.focus-title { font-family: 'Instrument Serif', serif; font-size: 38px; font-weight: 400; margin-bottom: 6px; letter-spacing: -0.5px; }
+.focus-time-label { font-size: 14px; color: var(--text-tertiary); margin-bottom: 20px; font-weight: 300; }
+.focus-notes { font-size: 14px; color: var(--text-secondary); margin-bottom: 24px; line-height: 1.7; font-weight: 300; }
+
+/* Progress ring */
+.progress-ring-wrap { position: relative; width: 200px; height: 200px; margin: 0 auto 24px; }
+.progress-ring-wrap svg { transform: rotate(-90deg); }
+.progress-ring-bg { fill: none; stroke: var(--border); stroke-width: 6; }
+.progress-ring-fill { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s ease; }
+.progress-ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.progress-ring-time { font-family: 'Instrument Serif', serif; font-size: 42px; font-variant-numeric: tabular-nums; }
+.progress-ring-label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+
+/* Pomodoro controls */
+.pomo-controls { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+.pomo-phase { font-size: 12px; color: var(--accent); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 16px; }
+.pomo-phase.break-phase { color: var(--done); }
+
+.focus-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 20px; }
+.focus-actions .btn { padding: 10px 24px; font-size: 14px; }
+
+/* Mini scratchpad in focus */
+.focus-scratchpad { margin-top: 20px; }
+.focus-scratchpad textarea { width: 100%; max-width: 400px; margin: 0 auto; display: block; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--surface); resize: vertical; min-height: 60px; outline: none; }
+.focus-scratchpad textarea:focus { border-color: var(--accent); }
+.focus-scratchpad-label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+
+/* Settings Panel */
+.settings-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.3); backdrop-filter: blur(4px); z-index: 300; animation: fadeIn 0.2s ease; }
+.settings-panel { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; max-width: 90vw; background: var(--surface); box-shadow: var(--shadow-lg); z-index: 301; padding: 28px; overflow-y: auto; animation: slideRight 0.3s ease; }
+@keyframes slideRight { from { transform: translateX(100%); } to { transform: translateX(0); } }
+.settings-title { font-family: 'Instrument Serif', serif; font-size: 24px; margin-bottom: 24px; }
+.settings-section { margin-bottom: 24px; }
+.settings-section-title { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 12px; font-weight: 600; }
+.setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border-light); }
+.setting-label { font-size: 13px; color: var(--text); font-weight: 500; }
+.setting-desc { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; font-weight: 300; }
+/* Toggle switch */
+.toggle { position: relative; width: 44px; height: 24px; flex-shrink: 0; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle-slider { position: absolute; inset: 0; background: var(--border); border-radius: 12px; cursor: pointer; transition: 0.2s; }
+.toggle-slider::before { content: ''; position: absolute; height: 18px; width: 18px; left: 3px; bottom: 3px; background: var(--surface); border-radius: 50%; transition: 0.2s; }
+.toggle input:checked + .toggle-slider { background: var(--accent); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(20px); }
+/* Color picker */
+.color-options { display: flex; gap: 8px; }
+.color-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; transition: all 0.15s; }
+.color-swatch.selected { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.color-swatch:hover { transform: scale(1.15); }
+/* Number input for settings */
+.setting-number { width: 60px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--surface); text-align: center; outline: none; }
+.setting-number:focus { border-color: var(--accent); }
+.setting-select { padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--surface); outline: none; }
+
+/* Template & misc */
+.template-section { margin-top: 4px; }
+.template-hint { font-size: 13px; color: var(--text-tertiary); margin-bottom: 16px; font-weight: 300; line-height: 1.6; }
+.reorder-handles { display: flex; flex-direction: column; gap: 2px; margin-left: auto; }
+.reorder-btn { background: none; border: none; font-size: 14px; color: var(--text-tertiary); cursor: pointer; padding: 0 4px; line-height: 1; }
+.reorder-btn:hover { color: var(--text); }
+.reorder-btn:disabled { opacity: 0.2; cursor: default; }
+.empty-state { text-align: center; padding: 48px 20px; color: var(--text-tertiary); }
+.empty-state-icon { font-size: 36px; margin-bottom: 12px; opacity: 0.5; }
+.empty-state-text { font-size: 14px; font-weight: 300; line-height: 1.6; }
+.streak-fire { color: #E8913A; }
+.bulk-actions { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+
+/* Weekly view */
+.weekly-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 20px; }
+.weekly-day { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 10px 8px; text-align: center; }
+.weekly-day.today { border-color: var(--accent); }
+.weekly-day-label { font-size: 10px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.5px; }
+.weekly-day-date { font-size: 12px; color: var(--text-secondary); margin: 4px 0; }
+.weekly-day-pct { font-family: 'Instrument Serif', serif; font-size: 20px; }
+.weekly-day-bar { height: 3px; background: var(--border-light); border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.weekly-day-bar-fill { height: 100%; background: var(--done); border-radius: 2px; }
+
+/* Heatmap */
+.heatmap { display: flex; gap: 3px; flex-wrap: wrap; margin-bottom: 20px; justify-content: flex-start; }
+.heatmap-cell { width: 14px; height: 14px; border-radius: 3px; background: var(--border-light); }
+.heatmap-cell.l1 { background: var(--done-light); }
+.heatmap-cell.l2 { background: #A3CFA2; }
+.heatmap-cell.l3 { background: var(--done); }
+[data-theme="dark"] .heatmap-cell.l2 { background: #3A6B39; }
+.heatmap-label { font-size: 11px; color: var(--text-tertiary); margin-bottom: 8px; font-weight: 500; }
+
+/* Daily reflection */
+.reflection-section { margin-top: 20px; padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.reflection-section textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-family: inherit; color: var(--text); background: var(--bg); resize: vertical; min-height: 50px; outline: none; }
+.reflection-section textarea:focus { border-color: var(--accent); }
+
+/* Keyboard shortcut hint */
+.kbd { display: inline-block; padding: 1px 6px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 4px; font-size: 11px; font-family: monospace; color: var(--text-secondary); }
+.shortcuts-help { padding: 8px 0; }
+.shortcut-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: 13px; color: var(--text-secondary); }
+
+/* Confirm dialog */
+.confirm-dialog { text-align: center; }
+.confirm-dialog p { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; line-height: 1.6; }
+
+/* Onboarding */
+.onboarding { background: var(--accent-light); border: 1px solid var(--accent); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 20px; font-size: 13px; color: var(--text-secondary); line-height: 1.7; }
+.onboarding-title { font-family: 'Instrument Serif', serif; font-size: 18px; color: var(--text); margin-bottom: 8px; }
+.onboarding-dismiss { background: none; border: none; color: var(--accent); cursor: pointer; font-family: inherit; font-weight: 600; font-size: 12px; margin-top: 8px; padding: 0; }
+
+/* Drag and drop */
+.block-card[draggable="true"] { cursor: grab; }
+.block-card[draggable="true"]:active { cursor: grabbing; }
+.block-card.dragging { opacity: 0.4; transform: scale(0.98); }
+.block-card.drag-over { border-top: 2.5px solid var(--accent); margin-top: -1px; }
+.drag-handle { display: flex; align-items: center; justify-content: center; color: var(--text-tertiary); cursor: grab; padding: 0 4px; font-size: 16px; letter-spacing: 1px; user-select: none; flex-shrink: 0; }
+.drag-handle:hover { color: var(--text-secondary); }
+
+/* Ambient sound controls */
+.ambient-controls { margin-top: 20px; margin-bottom: 8px; }
+.ambient-label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+.ambient-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ambient-btn { padding: 8px 16px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text-secondary); font-size: 12px; font-family: inherit; font-weight: 500; cursor: pointer; transition: all 0.2s; display: flex; align-items: center; gap: 6px; }
+.ambient-btn:hover { border-color: var(--text-tertiary); color: var(--text); }
+.ambient-btn.active { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.ambient-btn .ambient-icon { font-size: 14px; }
+.volume-slider { width: 100px; height: 4px; -webkit-appearance: none; appearance: none; background: var(--border); border-radius: 2px; outline: none; margin-left: 8px; }
+.volume-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; }
+.volume-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 10px; font-size: 11px; color: var(--text-tertiary); }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+
+const { useState, useEffect, useCallback, useMemo, useRef } = React;
+
+// ═══════ CONSTANTS ═══════
+const LS_KEY = "focus_app_data";
+const SETTINGS_KEY = "focus_app_settings";
+const STATUS = { NOT_STARTED: "Not Started", IN_PROGRESS: "In Progress", DONE: "Done", SKIPPED: "Skipped" };
+const CATEGORIES = [
+  { id: "none", label: "None", cls: "" },
+  { id: "deep-work", label: "Deep Work", cls: "cat-deep-work" },
+  { id: "admin", label: "Admin", cls: "cat-admin" },
+  { id: "personal", label: "Personal", cls: "cat-personal" },
+  { id: "health", label: "Health", cls: "cat-health" },
+  { id: "learning", label: "Learning", cls: "cat-learning" },
+];
+const ACCENT_COLORS = [
+  { id: "amber", val: "#C8923C", dark: "#D4A24E" },
+  { id: "blue", val: "#3B7DD8", dark: "#5A9AE8" },
+  { id: "green", val: "#5B8C5A", dark: "#6BA069" },
+  { id: "rose", val: "#C25B7B", dark: "#D4738E" },
+  { id: "violet", val: "#8B6DB0", dark: "#A085C0" },
+  { id: "teal", val: "#2D8A7A", dark: "#4AAFA0" },
+];
+const QUOTES = [
+  "Do the hard things first. Everything else is easy by comparison.",
+  "Focus is saying no to a hundred good ideas.",
+  "The secret of getting ahead is getting started.",
+  "Small daily improvements are the key to staggering long-term results.",
+  "You don't have to be great to start, but you have to start to be great.",
+  "What you do today can improve all your tomorrows.",
+  "Discipline is choosing between what you want now and what you want most.",
+  "The best time to plant a tree was 20 years ago. The second best time is now.",
+];
+
+// ═══════ AMBIENT SOUND ENGINE (Web Audio API) ═══════
+const AmbientEngine = {
+  ctx: null,
+  gainNode: null,
+  activeSource: null,
+  activeType: null,
+  _init() {
+    if (!this.ctx) {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.gainNode = this.ctx.createGain();
+      this.gainNode.gain.value = 0.3;
+      this.gainNode.connect(this.ctx.destination);
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+  },
+  setVolume(v) { if (this.gainNode) this.gainNode.gain.value = v; },
+  stop() {
+    if (this.activeSource) {
+      try { this.activeSource.stop(); } catch(e) {}
+      this.activeSource = null;
+    }
+    this.activeType = null;
+  },
+  _createNoise(type) {
+    this._init();
+    this.stop();
+    const bufferSize = this.ctx.sampleRate * 4;
+    const buffer = this.ctx.createBuffer(2, bufferSize, this.ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buffer.getChannelData(ch);
+      let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        if (type === "white") { data[i] = white * 0.5; }
+        else if (type === "brown") {
+          b0 = (b0 + (0.02 * white)) / 1.02;
+          data[i] = b0 * 3.5;
+        } else if (type === "rain") {
+          // Pink-ish noise with occasional "drops"
+          b0 = 0.99886*b0 + white*0.0555179; b1 = 0.99332*b1 + white*0.0750759;
+          b2 = 0.96900*b2 + white*0.1538520; b3 = 0.86650*b3 + white*0.3104856;
+          b4 = 0.55000*b4 + white*0.5329522; b5 = -0.7616*b5 - white*0.0168980;
+          data[i] = (b0+b1+b2+b3+b4+b5+b6+white*0.5362) * 0.11;
+          b6 = white * 0.115926;
+          // Random droplets
+          if (Math.random() < 0.0003) { data[i] += (Math.random() - 0.5) * 0.8; }
+        }
+      }
+    }
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    // Apply filtering based on type
+    if (type === "rain") {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 2500; lp.Q.value = 0.5;
+      source.connect(lp); lp.connect(this.gainNode);
+    } else if (type === "brown") {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 800; lp.Q.value = 0.7;
+      source.connect(lp); lp.connect(this.gainNode);
+    } else {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 6000;
+      source.connect(lp); lp.connect(this.gainNode);
+    }
+    source.start();
+    this.activeSource = source;
+    this.activeType = type;
+  },
+  play(type) {
+    if (this.activeType === type) { this.stop(); return; }
+    this._createNoise(type);
+  }
+};
+
+const uid = () => Math.random().toString(36).slice(2, 10);
+const formatTime = (h, m) => `${h % 12 || 12}:${String(m).padStart(2, "0")}${h >= 12 ? "pm" : "am"}`;
+const toMin = (h, m) => h * 60 + m;
+const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const yesterdayKey = () => { const d = new Date(); d.setDate(d.getDate()-1); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const durationStr = (startH, startM, endH, endM) => { const m = toMin(endH, endM) - toMin(startH, startM); if (m <= 0) return ""; if (m < 60) return m + "m"; const h = Math.floor(m/60); const rm = m % 60; return rm > 0 ? `${h}h ${rm}m` : `${h}h`; };
+
+const defaultTemplate = [
+  { id: uid(), title: "Morning Routine", startH: 7, startM: 0, endH: 8, endM: 0, notes: "Exercise, shower, breakfast", category: "health" },
+  { id: uid(), title: "Deep Work", startH: 9, startM: 0, endH: 11, endM: 0, notes: "Most important task of the day", category: "deep-work" },
+  { id: uid(), title: "Email & Comms", startH: 11, startM: 0, endH: 11, endM: 30, notes: "", category: "admin" },
+  { id: uid(), title: "Lunch Break", startH: 12, startM: 0, endH: 13, endM: 0, notes: "", category: "personal" },
+  { id: uid(), title: "Afternoon Focus", startH: 13, startM: 0, endH: 15, endM: 0, notes: "Second priority work", category: "deep-work" },
+  { id: uid(), title: "Wrap Up", startH: 16, startM: 0, endH: 17, endM: 0, notes: "Review, plan tomorrow", category: "admin" },
+];
+const defaultData = () => ({ days: {}, template: defaultTemplate, streak: 0, bestStreak: 0, lastDate: "", reflections: {} });
+const defaultSettings = () => ({
+  theme: "light", accentId: "amber", pomoDuration: 25, pomoBreak: 5, pomoLongBreak: 15, pomoIntervals: 4,
+  defaultBlockDuration: 60, minuteIncrement: 15, hideCompleted: false,
+  workStartH: 7, workEndH: 18, showOnboarding: true,
+});
+
+function loadLS(key, fb) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fb; } catch(e) { return fb; } }
+function saveLS(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch(e) {} }
+
+// ═══════ FIREBASE LAYER ═══════
+// Replace this config with your own from Firebase Console
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBtf0-Ib5_8NqZj_wREgR-xN2qVTPgGikM",
+  authDomain: "daily-focus-da086.firebaseapp.com",
+  projectId: "daily-focus-da086",
+  storageBucket: "daily-focus-da086.firebasestorage.app",
+  messagingSenderId: "1042894599558",
+  appId: "1:1042894599558:web:c7a867f7dd564544fce807"
+};
+
+let firebaseApp = null, firebaseAuth = null, firebaseDb = null, firebaseReady = false;
+try {
+  if (FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY") {
+    firebaseApp = firebase.initializeApp(FIREBASE_CONFIG);
+    firebaseAuth = firebase.auth();
+    firebaseDb = firebase.firestore();
+    firebaseReady = true;
+  }
+} catch(e) { console.warn("Firebase init failed:", e); }
+
+async function firebaseSave(userId, data) {
+  if (!firebaseDb || !userId) return;
+  try { await firebaseDb.collection("users").doc(userId).set({ data: JSON.stringify(data), updatedAt: firebase.firestore.FieldValue.serverTimestamp() }); }
+  catch(e) { console.warn("Firebase save failed:", e); }
+}
+async function firebaseLoad(userId) {
+  if (!firebaseDb || !userId) return null;
+  try { const doc = await firebaseDb.collection("users").doc(userId).get(); if (doc.exists) { return JSON.parse(doc.data().data); } return null; }
+  catch(e) { console.warn("Firebase load failed:", e); return null; }
+}
+
+// ═══════ COMPONENTS ═══════
+function TimeInput({ label, hour, minute, onChangeH, onChangeM, increment }) {
+  const mins = []; for (let i = 0; i < 60; i += (increment || 15)) mins.push(i);
+  return (
+    <div className="form-group">
+      <label className="form-label">{label}</label>
+      <div style={{ display: "flex", gap: 6 }}>
+        <select className="form-input" value={hour} onChange={e => onChangeH(+e.target.value)} style={{ flex: 1 }}>
+          {Array.from({ length: 24 }, (_, i) => <option key={i} value={i}>{String(i).padStart(2, "0")}</option>)}
+        </select>
+        <select className="form-input" value={minute} onChange={e => onChangeM(+e.target.value)} style={{ flex: 1 }}>
+          {mins.map(m => <option key={m} value={m}>{String(m).padStart(2, "0")}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+}
+
+function BlockFormModal({ block, onSave, onClose, title, increment }) {
+  const [form, setForm] = useState(block || { title: "", startH: 9, startM: 0, endH: 10, endM: 0, notes: "", category: "none" });
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">{title}</div>
+        <div className="form-group">
+          <label className="form-label">Title</label>
+          <input className="form-input" value={form.title} onChange={e => set("title", e.target.value)} placeholder="What will you work on?" autoFocus />
+        </div>
+        <div className="time-row">
+          <TimeInput label="Start" hour={form.startH} minute={form.startM} onChangeH={v => set("startH", v)} onChangeM={v => set("startM", v)} increment={increment} />
+          <span className="time-sep">{"\u2192"}</span>
+          <TimeInput label="End" hour={form.endH} minute={form.endM} onChangeH={v => set("endH", v)} onChangeM={v => set("endM", v)} increment={increment} />
+        </div>
+        <div className="form-group">
+          <label className="form-label">Category</label>
+          <select className="form-input" value={form.category || "none"} onChange={e => set("category", e.target.value)}>
+            {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+          </select>
+        </div>
+        <div className="form-group">
+          <label className="form-label">Notes (optional)</label>
+          <textarea className="form-input form-textarea" value={form.notes} onChange={e => set("notes", e.target.value)} placeholder="Any details or reminders..." />
+        </div>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={!form.title.trim()} onClick={() => form.title.trim() && onSave(form)}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmModal({ message, onConfirm, onCancel }) {
+  return (
+    <div className="modal-overlay" onClick={onCancel}>
+      <div className="modal confirm-dialog" onClick={e => e.stopPropagation()} style={{ maxWidth: 360 }}>
+        <div className="modal-title">Are you sure?</div>
+        <p>{message}</p>
+        <div className="modal-actions">
+          <button className="btn btn-secondary" onClick={onCancel}>Cancel</button>
+          <button className="btn btn-danger" onClick={onConfirm}>Delete</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Toast({ message, id }) {
+  if (!message) return null;
+  return <div className="toast" key={id}>{message}</div>;
+}
+
+function ProgressRing({ percent, timeStr, label }) {
+  const r = 90, c = 2 * Math.PI * r;
+  const offset = c - (percent / 100) * c;
+  return (
+    <div className="progress-ring-wrap">
+      <svg width="200" height="200" viewBox="0 0 200 200">
+        <circle className="progress-ring-bg" cx="100" cy="100" r={r} />
+        <circle className="progress-ring-fill" cx="100" cy="100" r={r} strokeDasharray={c} strokeDashoffset={offset} />
+      </svg>
+      <div className="progress-ring-text">
+        <div className="progress-ring-time">{timeStr}</div>
+        <div className="progress-ring-label">{label}</div>
+      </div>
+    </div>
+  );
+}
+
+// ═══════ SETTINGS PANEL ═══════
+function SettingsPanel({ settings, onUpdate, onClose }) {
+  const s = settings;
+  const set = (k, v) => onUpdate({ ...s, [k]: v });
+  return (
+    <>
+      <div className="settings-overlay" onClick={onClose} />
+      <div className="settings-panel">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <div className="settings-title">Settings</div>
+          <button className="icon-btn" onClick={onClose}>{"\u2715"}</button>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-title">Appearance</div>
+          <div className="setting-row">
+            <div><div className="setting-label">Dark Mode</div><div className="setting-desc">Easier on the eyes at night</div></div>
+            <label className="toggle"><input type="checkbox" checked={s.theme === "dark"} onChange={e => set("theme", e.target.checked ? "dark" : "light")} /><span className="toggle-slider" /></label>
+          </div>
+          <div className="setting-row">
+            <div><div className="setting-label">Accent Color</div></div>
+            <div className="color-options">
+              {ACCENT_COLORS.map(c => <div key={c.id} className={`color-swatch ${s.accentId === c.id ? "selected" : ""}`} style={{ background: c.val }} onClick={() => set("accentId", c.id)} />)}
+            </div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-title">Pomodoro Timer</div>
+          <div className="setting-row">
+            <div className="setting-label">Work duration</div>
+            <div><input type="number" className="setting-number" value={s.pomoDuration} min={1} max={120} onChange={e => set("pomoDuration", +e.target.value || 25)} /> <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>min</span></div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">Short break</div>
+            <div><input type="number" className="setting-number" value={s.pomoBreak} min={1} max={30} onChange={e => set("pomoBreak", +e.target.value || 5)} /> <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>min</span></div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">Long break</div>
+            <div><input type="number" className="setting-number" value={s.pomoLongBreak} min={1} max={60} onChange={e => set("pomoLongBreak", +e.target.value || 15)} /> <span style={{ fontSize: 12, color: "var(--text-tertiary)" }}>min</span></div>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">Intervals before long break</div>
+            <div><input type="number" className="setting-number" value={s.pomoIntervals} min={1} max={10} onChange={e => set("pomoIntervals", +e.target.value || 4)} /></div>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-title">Schedule</div>
+          <div className="setting-row">
+            <div><div className="setting-label">Time increment</div><div className="setting-desc">Granularity of time selectors</div></div>
+            <select className="setting-select" value={s.minuteIncrement} onChange={e => set("minuteIncrement", +e.target.value)}>
+              <option value={5}>5 min</option><option value={10}>10 min</option><option value={15}>15 min</option><option value={30}>30 min</option>
+            </select>
+          </div>
+          <div className="setting-row">
+            <div><div className="setting-label">Hide completed blocks</div><div className="setting-desc">Reduce visual clutter</div></div>
+            <label className="toggle"><input type="checkbox" checked={s.hideCompleted} onChange={e => set("hideCompleted", e.target.checked)} /><span className="toggle-slider" /></label>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">Working hours start</div>
+            <select className="setting-select" value={s.workStartH} onChange={e => set("workStartH", +e.target.value)}>
+              {Array.from({length:24},(_,i)=> <option key={i} value={i}>{formatTime(i,0)}</option>)}
+            </select>
+          </div>
+          <div className="setting-row">
+            <div className="setting-label">Working hours end</div>
+            <select className="setting-select" value={s.workEndH} onChange={e => set("workEndH", +e.target.value)}>
+              {Array.from({length:24},(_,i)=> <option key={i} value={i}>{formatTime(i,0)}</option>)}
+            </select>
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <div className="settings-section-title">Keyboard Shortcuts</div>
+          <div className="shortcuts-help">
+            <div className="shortcut-row"><span>New block</span><span className="kbd">N</span></div>
+            <div className="shortcut-row"><span>Focus active block</span><span className="kbd">F</span></div>
+            <div className="shortcut-row"><span>Exit / Close</span><span className="kbd">Esc</span></div>
+            <div className="shortcut-row"><span>Settings</span><span className="kbd">S</span></div>
+            <div className="shortcut-row"><span>Mark active done</span><span className="kbd">D</span></div>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ═══════ MAIN APP ═══════
+function App() {
+  const [data, setData] = useState(() => loadLS(LS_KEY, null) || defaultData());
+  const [settings, setSettings] = useState(() => loadLS(SETTINGS_KEY, null) || defaultSettings());
+  const [tab, setTab] = useState("today");
+  const [now, setNow] = useState(new Date());
+  const [editBlock, setEditBlock] = useState(null);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [focusBlockId, setFocusBlockId] = useState(null);
+  const [editTemplate, setEditTemplate] = useState(null);
+  const [showAddTemplate, setShowAddTemplate] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null); // { id, context }
+  const [toast, setToast] = useState(""); const [toastId, setToastId] = useState(0);
+
+  // File System API
+  const [fileHandle, setFileHandle] = useState(null);
+  const [fileName, setFileName] = useState("");
+  const importRef = useRef(null);
+  const toastTimer = useRef(null);
+
+  // Firebase
+  const [fbUser, setFbUser] = useState(null);
+  const [fbSyncing, setFbSyncing] = useState(false);
+
+  // Pomodoro state
+  const [pomoActive, setPomoActive] = useState(false);
+  const [pomoSeconds, setPomoSeconds] = useState(0);
+  const [pomoPhase, setPomoPhase] = useState("work"); // work | break | longbreak
+  const [pomoInterval, setPomoInterval] = useState(0);
+  const [pomoPaused, setPomoPaused] = useState(false);
+  const [focusScratch, setFocusScratch] = useState("");
+  const [ambientType, setAmbientType] = useState(null);
+  const [ambientVol, setAmbientVol] = useState(0.3);
+  const [dragId, setDragId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+
+  // Derived
+  const { days, template, streak, bestStreak, lastDate, reflections } = data;
+  const tk = todayKey(), yk = yesterdayKey();
+  const fileHandleRef = useRef(fileHandle);
+  fileHandleRef.current = fileHandle;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+
+  const showToast = (msg) => { clearTimeout(toastTimer.current); setToast(msg); setToastId(n=>n+1); toastTimer.current = setTimeout(() => setToast(""), 2500); };
+
+  // ─── Apply theme & accent ─────
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", settings.theme);
+    const ac = ACCENT_COLORS.find(c => c.id === settings.accentId) || ACCENT_COLORS[0];
+    const val = settings.theme === "dark" ? ac.dark : ac.val;
+    document.documentElement.style.setProperty("--accent", val);
+    document.documentElement.style.setProperty("--accent-light", val + "18");
+    document.documentElement.style.setProperty("--accent-glow", val + "22");
+  }, [settings.theme, settings.accentId]);
+
+  // ─── Persistence ─────
+  const updateData = useCallback((updater) => {
+    setData(prev => {
+      const next = typeof updater === "function" ? updater(prev) : updater;
+      saveLS(LS_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const updateSettings = useCallback((s) => { setSettings(s); saveLS(SETTINGS_KEY, s); }, []);
+
+  // Auto-save to file
+  useEffect(() => { if (fileHandleRef.current) { writeToFile(fileHandleRef.current, data); } }, [data]);
+
+  // Firebase auth listener
+  useEffect(() => {
+    if (!firebaseReady) return;
+    const unsub = firebaseAuth.onAuthStateChanged(async (user) => {
+      setFbUser(user);
+      if (user) {
+        setFbSyncing(true);
+        const cloud = await firebaseLoad(user.uid);
+        if (cloud && cloud.days) {
+          // Merge: cloud wins if it has more recent data
+          const cloudDate = cloud.lastDate || "";
+          const localDate = dataRef.current.lastDate || "";
+          if (cloudDate >= localDate) { updateData(cloud); showToast("Synced from cloud"); }
+          else { await firebaseSave(user.uid, dataRef.current); showToast("Uploaded local data to cloud"); }
+        } else { await firebaseSave(user.uid, dataRef.current); }
+        setFbSyncing(false);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Auto-sync to Firebase on data change
+  useEffect(() => { if (fbUser) { firebaseSave(fbUser.uid, data); } }, [data, fbUser]);
+
+  // Clock
+  useEffect(() => { const i = setInterval(() => setNow(new Date()), 10000); return () => clearInterval(i); }, []);
+
+  // Pomodoro timer
+  useEffect(() => {
+    if (!pomoActive || pomoPaused) return;
+    const i = setInterval(() => setPomoSeconds(s => s + 1), 1000);
+    return () => clearInterval(i);
+  }, [pomoActive, pomoPaused]);
+
+  // Check pomo completion
+  const pomoDurationSec = useMemo(() => {
+    if (pomoPhase === "work") return settings.pomoDuration * 60;
+    if (pomoPhase === "break") return settings.pomoBreak * 60;
+    return settings.pomoLongBreak * 60;
+  }, [pomoPhase, settings]);
+
+  useEffect(() => {
+    if (pomoActive && pomoSeconds >= pomoDurationSec) {
+      if (pomoPhase === "work") {
+        const nextInterval = pomoInterval + 1;
+        setPomoInterval(nextInterval);
+        if (nextInterval % settings.pomoIntervals === 0) { setPomoPhase("longbreak"); }
+        else { setPomoPhase("break"); }
+      } else { setPomoPhase("work"); }
+      setPomoSeconds(0);
+    }
+  }, [pomoSeconds, pomoActive, pomoDurationSec]);
+
+  // Init today
+  useEffect(() => {
+    if (!days[tk]) {
+      updateData(prev => {
+        if (prev.days[tk]) return prev;
+        const fromTpl = prev.template.map(b => ({ ...b, id: uid(), status: STATUS.NOT_STARTED, carriedOver: false }));
+        const yB = prev.days[yk] || [];
+        const carry = yB.filter(b => b.status === STATUS.NOT_STARTED || b.status === STATUS.IN_PROGRESS)
+          .map(b => ({ ...b, id: uid(), status: STATUS.NOT_STARTED, carriedOver: true }));
+        return { ...prev, days: { ...prev.days, [tk]: [...carry, ...fromTpl] } };
+      });
+    }
+  }, [tk]);
+
+  // Streak
+  useEffect(() => {
+    if (lastDate !== tk) {
+      updateData(prev => {
+        if (prev.lastDate === tk) return prev;
+        const yB = prev.days[yk] || [];
+        let ns = prev.streak;
+        if (yB.length > 0 && yB.every(b => b.status === STATUS.DONE || b.status === STATUS.SKIPPED)) {
+          ns = prev.lastDate === yk ? prev.streak + 1 : 1;
+        } else if (prev.lastDate !== yk && prev.lastDate !== tk) { ns = 0; }
+        const nb = Math.max(prev.bestStreak || 0, ns);
+        return { ...prev, streak: ns, bestStreak: nb, lastDate: tk };
+      });
+    }
+  }, [tk]);
+
+  // Scroll to current block on load
+  useEffect(() => {
+    setTimeout(() => {
+      const el = document.querySelector(".is-active");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 500);
+  }, []);
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e) => {
+      if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
+      if (e.key === "Escape") { setShowSettings(false); setFocusBlockId(null); setPomoActive(false); AmbientEngine.stop(); setAmbientType(null); setEditBlock(null); setShowAddModal(false); setEditTemplate(null); setShowAddTemplate(false); setConfirmDelete(null); return; }
+      if (showSettings || editBlock || showAddModal || editTemplate || showAddTemplate || confirmDelete || focusBlockId) return;
+      if (e.key === "n" || e.key === "N") { e.preventDefault(); setShowAddModal(true); }
+      if (e.key === "s" || e.key === "S") { e.preventDefault(); setShowSettings(true); }
+      if (e.key === "f" || e.key === "F") {
+        const active = todayBlocks.find(b => { const s = toMin(b.startH,b.startM), en = toMin(b.endH,b.endM); return nowMin >= s && nowMin < en; });
+        if (active) { e.preventDefault(); setFocusBlockId(active.id); }
+      }
+      if (e.key === "d" || e.key === "D") {
+        const active = todayBlocks.find(b => { const s = toMin(b.startH,b.startM), en = toMin(b.endH,b.endM); return nowMin >= s && nowMin < en; });
+        if (active && active.status !== STATUS.DONE) { e.preventDefault(); updateStatus(active.id, STATUS.DONE); showToast("Marked done!"); }
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  });
+
+  // ─── File System API ─────
+  const hasFS = typeof window.showSaveFilePicker === "function";
+  async function writeToFile(handle, d) { try { const w = await handle.createWritable(); await w.write(JSON.stringify(d,null,2)); await w.close(); } catch(e) {} }
+  const connectFile = async () => { try { const h = await window.showSaveFilePicker({ suggestedName: "daily-focus-data.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); setFileHandle(h); setFileName(h.name); await writeToFile(h, dataRef.current); showToast("Connected to " + h.name); } catch(e) { if (e.name !== "AbortError") showToast("Could not connect"); } };
+  const reconnectFile = async () => { try { const [h] = await window.showOpenFilePicker({ types: [{ description: "JSON", accept: { "application/json": [".json"] } }] }); const fd = await (async (handle) => { try { const f = await handle.getFile(); return JSON.parse(await f.text()); } catch(e) { return null; } })(h); if (fd && fd.days) { setFileHandle(h); setFileName(h.name); updateData(fd); showToast("Loaded from " + h.name); } else { showToast("Invalid file"); } } catch(e) { if (e.name !== "AbortError") showToast("Could not open"); } };
+  const disconnectFile = () => { setFileHandle(null); setFileName(""); showToast("Disconnected"); };
+  const exportData = () => { const b = new Blob([JSON.stringify(data,null,2)],{type:"application/json"}); const u = URL.createObjectURL(b); const a = document.createElement("a"); a.href=u; a.download="daily-focus-backup-"+tk+".json"; a.click(); URL.revokeObjectURL(u); showToast("Backup downloaded"); };
+  const importData = (e) => { const file = e.target.files[0]; if(!file)return; const r = new FileReader(); r.onload=(ev)=>{ try { const imp=JSON.parse(ev.target.result); if(imp&&imp.days){updateData(imp);showToast("Data restored");} else showToast("Invalid file"); } catch(e){showToast("Could not read file");} }; r.readAsText(file); e.target.value=""; };
+
+  // Firebase auth
+  const signIn = async () => { if (!firebaseReady) { showToast("Firebase not configured yet"); return; } try { await firebaseAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); } catch(e) { showToast("Sign-in failed"); } };
+  const signOut = async () => { if (firebaseAuth) { await firebaseAuth.signOut(); setFbUser(null); showToast("Signed out"); } };
+
+  // ─── Block operations ─────
+  const todayBlocks = days[tk] || [];
+  const nowMin = toMin(now.getHours(), now.getMinutes());
+
+  const visibleBlocks = useMemo(() => {
+    if (!settings.hideCompleted) return todayBlocks;
+    return todayBlocks.filter(b => b.status !== STATUS.DONE && b.status !== STATUS.SKIPPED);
+  }, [todayBlocks, settings.hideCompleted]);
+
+  const total = todayBlocks.length;
+  const done = todayBlocks.filter(b => b.status === STATUS.DONE).length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  const nudgeBlocks = todayBlocks.filter(b => {
+    const withinWork = nowMin >= toMin(settings.workStartH, 0) && nowMin < toMin(settings.workEndH, 0);
+    if (!withinWork) return false;
+    return nowMin >= toMin(b.startH, b.startM) && nowMin < toMin(b.endH, b.endM) && b.status === STATUS.NOT_STARTED;
+  });
+
+  const setTodayBlocks = useCallback((fn) => {
+    updateData(prev => {
+      const cur = prev.days[tk] || [];
+      const next = typeof fn === "function" ? fn(cur) : fn;
+      return { ...prev, days: { ...prev.days, [tk]: next } };
+    });
+  }, [tk, updateData]);
+
+  const updateStatus = (id, s) => setTodayBlocks(bl => bl.map(b => b.id === id ? { ...b, status: s } : b));
+  const requestDelete = (id, ctx) => setConfirmDelete({ id, ctx });
+  const confirmDeleteBlock = () => {
+    if (!confirmDelete) return;
+    if (confirmDelete.ctx === "template") { setTpl(t => t.filter(b => b.id !== confirmDelete.id)); }
+    else { setTodayBlocks(bl => bl.filter(b => b.id !== confirmDelete.id)); }
+    setConfirmDelete(null);
+  };
+  const addBlock = (form) => { setTodayBlocks(bl => [...bl, { ...form, id: uid(), status: STATUS.NOT_STARTED, carriedOver: false }]); setShowAddModal(false); };
+  const saveEdit = (form) => { setTodayBlocks(bl => bl.map(b => b.id === editBlock.id ? { ...b, ...form } : b)); setEditBlock(null); };
+  const duplicateBlock = (block) => {
+    const newB = { ...block, id: uid(), status: STATUS.NOT_STARTED, startH: block.endH, startM: block.endM, endH: block.endH + 1, endM: block.endM };
+    if (newB.endH >= 24) newB.endH = 23;
+    setTodayBlocks(bl => {
+      const idx = bl.findIndex(b => b.id === block.id);
+      const n = [...bl]; n.splice(idx + 1, 0, newB); return n;
+    });
+    showToast("Block duplicated");
+  };
+  const moveBlock = (id, dir) => { setTodayBlocks(bl => { const i = bl.findIndex(b => b.id === id); if ((dir===-1&&i===0)||(dir===1&&i===bl.length-1)) return bl; const n=[...bl]; [n[i],n[i+dir]]=[n[i+dir],n[i]]; return n; }); };
+  const skipAllRemaining = () => { setTodayBlocks(bl => bl.map(b => (b.status === STATUS.NOT_STARTED || b.status === STATUS.IN_PROGRESS) ? { ...b, status: STATUS.SKIPPED } : b)); showToast("All remaining blocks skipped"); };
+  const resetToday = () => {
+    updateData(prev => {
+      const fromTpl = prev.template.map(b => ({ ...b, id: uid(), status: STATUS.NOT_STARTED, carriedOver: false }));
+      return { ...prev, days: { ...prev.days, [tk]: fromTpl } };
+    });
+    showToast("Today reset from template");
+  };
+
+  // Template ops
+  const setTpl = useCallback((fn) => { updateData(prev => ({ ...prev, template: typeof fn === "function" ? fn(prev.template) : fn })); }, [updateData]);
+  const addTpl = (form) => { setTpl(t => [...t, { ...form, id: uid() }]); setShowAddTemplate(false); };
+  const saveTplEdit = (form) => { setTpl(t => t.map(b => b.id === editTemplate.id ? { ...b, ...form } : b)); setEditTemplate(null); };
+  const moveTpl = (id, dir) => { setTpl(bl => { const i = bl.findIndex(b => b.id === id); if ((dir===-1&&i===0)||(dir===1&&i===bl.length-1)) return bl; const n=[...bl]; [n[i],n[i+dir]]=[n[i+dir],n[i]]; return n; }); };
+
+  // Drag-and-drop reordering
+  const handleDragStart = (e, id) => { setDragId(id); e.dataTransfer.effectAllowed = "move"; };
+  const handleDragOver = (e, id) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (id !== dragOverId) setDragOverId(id); };
+  const handleDragLeave = () => { setDragOverId(null); };
+  const handleDrop = (e, targetId, setter) => {
+    e.preventDefault();
+    if (!dragId || dragId === targetId) { setDragId(null); setDragOverId(null); return; }
+    setter(bl => {
+      const from = bl.findIndex(b => b.id === dragId);
+      const to = bl.findIndex(b => b.id === targetId);
+      if (from === -1 || to === -1) return bl;
+      const n = [...bl]; const [moved] = n.splice(from, 1); n.splice(to, 0, moved); return n;
+    });
+    setDragId(null); setDragOverId(null);
+  };
+  const handleDragEnd = () => { setDragId(null); setDragOverId(null); };
+
+  // Ambient sound controls
+  const toggleAmbient = (type) => {
+    AmbientEngine.play(type);
+    setAmbientType(AmbientEngine.activeType);
+  };
+  const changeAmbientVol = (v) => { setAmbientVol(v); AmbientEngine.setVolume(v); };
+  const stopAmbient = () => { AmbientEngine.stop(); setAmbientType(null); };
+
+  // Reflection
+  const todayReflection = (reflections || {})[tk] || "";
+  const setReflection = (text) => { updateData(prev => ({ ...prev, reflections: { ...(prev.reflections||{}), [tk]: text } })); };
+
+  // Gap detection
+  const getGaps = (blocks) => {
+    const gaps = [];
+    for (let i = 0; i < blocks.length - 1; i++) {
+      const endPrev = toMin(blocks[i].endH, blocks[i].endM);
+      const startNext = toMin(blocks[i+1].startH, blocks[i+1].startM);
+      if (startNext > endPrev) {
+        const gapMin = startNext - endPrev;
+        gaps.push({ afterIdx: i, minutes: gapMin });
+      } else if (startNext < endPrev) {
+        gaps.push({ afterIdx: i, minutes: -(endPrev - startNext), overlap: true });
+      }
+    }
+    return gaps;
+  };
+  const gaps = getGaps(todayBlocks);
+
+  // Now position
+  const getNowPos = (blocks) => {
+    for (let i = 0; i < blocks.length; i++) {
+      const s = toMin(blocks[i].startH, blocks[i].startM), e = toMin(blocks[i].endH, blocks[i].endM);
+      if (nowMin < s) return { before: i };
+      if (nowMin >= s && nowMin < e) return { during: i };
+    }
+    return { after: true };
+  };
+  const nowPos = getNowPos(visibleBlocks);
+  const focusBlock = todayBlocks.find(b => b.id === focusBlockId);
+
+  // Focus elapsed + progress
+  const focusProgress = useMemo(() => {
+    if (!focusBlock) return { elapsed: "0:00", percent: 0 };
+    const s = toMin(focusBlock.startH, focusBlock.startM), e = toMin(focusBlock.endH, focusBlock.endM);
+    const total = e - s;
+    const elapsed = Math.max(0, nowMin - s);
+    const pct = total > 0 ? Math.min(100, Math.round((elapsed / total) * 100)) : 0;
+    return { elapsed: `${Math.floor(elapsed/60)}:${String(elapsed%60).padStart(2,"0")}`, percent: pct };
+  }, [focusBlock, nowMin]);
+
+  // Pomodoro display
+  const pomoRemaining = Math.max(0, pomoDurationSec - pomoSeconds);
+  const pomoMinStr = `${Math.floor(pomoRemaining/60)}:${String(pomoRemaining%60).padStart(2,"0")}`;
+  const pomoPct = pomoDurationSec > 0 ? ((pomoDurationSec - pomoRemaining) / pomoDurationSec) * 100 : 0;
+
+  // Weekly data (past 7 days)
+  const weekDays = useMemo(() => {
+    const result = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+      const blocks = days[key] || [];
+      const total = blocks.length;
+      const done = blocks.filter(b => b.status === STATUS.DONE).length;
+      result.push({ key, date: d, total, done, pct: total > 0 ? Math.round((done/total)*100) : 0 });
+    }
+    return result;
+  }, [days, tk]);
+
+  // Heatmap (past 30 days)
+  const heatmapCells = useMemo(() => {
+    const cells = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(); d.setDate(d.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+      const blocks = days[key] || [];
+      const total = blocks.length;
+      const done = blocks.filter(b => b.status === STATUS.DONE).length;
+      const pct = total > 0 ? Math.round((done/total)*100) : -1;
+      let level = "";
+      if (pct >= 80) level = "l3";
+      else if (pct >= 40) level = "l2";
+      else if (pct >= 0) level = "l1";
+      cells.push({ key, level, pct });
+    }
+    return cells;
+  }, [days, tk]);
+
+  const dateStr = now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+  const badgeCls = (s) => { switch(s) { case STATUS.DONE: return "badge-done"; case STATUS.IN_PROGRESS: return "badge-in-progress"; case STATUS.SKIPPED: return "badge-skipped"; default: return "badge-not-started"; } };
+  const catObj = (id) => CATEGORIES.find(c => c.id === id);
+  const randomQuote = useMemo(() => QUOTES[Math.floor(Math.random() * QUOTES.length)], [focusBlockId]);
+
+  const renderBlock = (block, idx, blocks, opts = {}) => {
+    const { isTemplate, onEdit, onDelete, onMove } = opts;
+    const isActive = !isTemplate && nowMin >= toMin(block.startH, block.startM) && nowMin < toMin(block.endH, block.endM);
+    const isNudge = !isTemplate && nudgeBlocks.some(n => n.id === block.id);
+    const isDragging = dragId === block.id;
+    const isDragOver = dragOverId === block.id && dragId !== block.id;
+    const cls = ["block-card", isActive && "is-active", isNudge && "is-nudge",
+      isDragging && "dragging", isDragOver && "drag-over",
+      !isTemplate && `status-${block.status === STATUS.DONE ? "done" : block.status === STATUS.IN_PROGRESS ? "inprogress" : block.status === STATUS.SKIPPED ? "skipped" : ""}`
+    ].filter(Boolean).join(" ");
+    const cat = catObj(block.category);
+    const dur = durationStr(block.startH, block.startM, block.endH, block.endM);
+    const blockSetter = isTemplate ? setTpl : setTodayBlocks;
+
+    return (
+      <div key={block.id} className={cls} draggable="true"
+        onDragStart={e => handleDragStart(e, block.id)}
+        onDragOver={e => handleDragOver(e, block.id)}
+        onDragLeave={handleDragLeave}
+        onDrop={e => handleDrop(e, block.id, blockSetter)}
+        onDragEnd={handleDragEnd}>
+        <div className="block-top-row">
+          <div className="drag-handle" title="Drag to reorder">{"\u2630"}</div>
+          <div style={{ flex: 1 }}>
+            <div className="block-title-row">
+              <div className="block-title">{block.title}</div>
+              {dur && <span className="block-duration">{dur}</span>}
+            </div>
+            <div className="block-time">{formatTime(block.startH, block.startM)} {"\u2014"} {formatTime(block.endH, block.endM)}</div>
+          </div>
+          {!isTemplate && <span className={`block-status-badge ${badgeCls(block.status)}`}>{block.status}</span>}
+          <div className="reorder-handles">
+            <button className="reorder-btn" disabled={idx === 0} onClick={e => { e.stopPropagation(); onMove(block.id, -1); }}>{"\u25B2"}</button>
+            <button className="reorder-btn" disabled={idx === blocks.length - 1} onClick={e => { e.stopPropagation(); onMove(block.id, 1); }}>{"\u25BC"}</button>
+          </div>
+        </div>
+        {block.notes && <div className="block-notes">{block.notes}</div>}
+        {cat && cat.id !== "none" && <span className={`block-category ${cat.cls}`}>{cat.label}</span>}
+        {block.carriedOver && <div className="carried-tag">{"\u21A9"} Carried over</div>}
+        <div className="block-actions">
+          {!isTemplate && (<>
+            <button className="block-action-btn focus-btn" onClick={e => { e.stopPropagation(); setFocusBlockId(block.id); setPomoActive(false); setPomoSeconds(0); setPomoPhase("work"); setPomoInterval(0); setFocusScratch(""); }}>{"\u25CE"} Focus</button>
+            {block.status !== STATUS.IN_PROGRESS && <button className="block-action-btn" onClick={e => { e.stopPropagation(); updateStatus(block.id, STATUS.IN_PROGRESS); }}>{"\u25B6"} Start</button>}
+            {block.status !== STATUS.DONE && <button className="block-action-btn" onClick={e => { e.stopPropagation(); updateStatus(block.id, STATUS.DONE); }}>{"\u2713"} Done</button>}
+            {block.status !== STATUS.SKIPPED && <button className="block-action-btn" onClick={e => { e.stopPropagation(); updateStatus(block.id, STATUS.SKIPPED); }}>{"\u25CB"} Skip</button>}
+            <button className="block-action-btn" onClick={e => { e.stopPropagation(); duplicateBlock(block); }}>Duplicate</button>
+          </>)}
+          <button className="block-action-btn" onClick={e => { e.stopPropagation(); onEdit(block); }}>Edit</button>
+          <button className="block-action-btn danger" onClick={e => { e.stopPropagation(); onDelete(block.id, isTemplate ? "template" : "today"); }}>Delete</button>
+        </div>
+      </div>
+    );
+  };
+
+  // Render gap indicators between blocks
+  const renderBlocksWithGaps = (blocks, opts) => {
+    const items = [];
+    const allBlocks = opts.isTemplate ? blocks : visibleBlocks;
+    const gapsForList = opts.isTemplate ? getGaps(blocks) : gaps;
+    allBlocks.forEach((block, idx) => {
+      // Now indicator before
+      if (!opts.isTemplate && nowPos.before === idx) {
+        items.push(<div key="now-b" className="now-indicator"><div className="now-dot" /><div className="now-line" /><div className="now-label">{formatTime(now.getHours(), now.getMinutes())}</div></div>);
+      }
+      items.push(<div key={block.id}>{renderBlock(block, idx, allBlocks, opts)}</div>);
+      // Now indicator during
+      if (!opts.isTemplate && nowPos.during === idx) {
+        items.push(<div key="now-d" className="now-indicator" style={{ marginTop: -4, marginBottom: 4 }}><div className="now-dot" /><div className="now-line" /><div className="now-label">Now</div></div>);
+      }
+      // Gap warning
+      const gap = gapsForList.find(g => g.afterIdx === idx);
+      if (gap && !opts.isTemplate) {
+        items.push(<div key={`gap-${idx}`} className="gap-warning">
+          {gap.overlap ? `\u26A0 ${gap.minutes * -1}min overlap with next block` : `${gap.minutes}min gap`}
+        </div>);
+      }
+    });
+    return items;
+  };
+
+  return (
+    <div className="app-container">
+      {/* Top bar */}
+      <div className="top-bar">
+        <button className="icon-btn" onClick={() => setShowSettings(true)} title="Settings (S)">{"\u2699"}</button>
+      </div>
+
+      <header className="app-header">
+        <div className="app-title">Daily Focus</div>
+        <div className="app-date">{dateStr}</div>
+      </header>
+
+      {/* Onboarding */}
+      {settings.showOnboarding && (
+        <div className="onboarding">
+          <div className="onboarding-title">Welcome to Daily Focus</div>
+          Your schedule is pre-loaded with a sample template. Edit the blocks to match your day, use Focus Mode for distraction-free work, and track your streaks over time. Press <span className="kbd">N</span> to add blocks, <span className="kbd">F</span> to focus, <span className="kbd">S</span> for settings.
+          <br /><button className="onboarding-dismiss" onClick={() => updateSettings({ ...settings, showOnboarding: false })}>Got it, dismiss</button>
+        </div>
+      )}
+
+      {/* Firebase auth bar */}
+      {firebaseReady && (
+        <div className="auth-bar">
+          {fbUser ? (<>
+            <span className="sync-dot synced" />
+            <span>Synced as {fbUser.displayName || fbUser.email}</span>
+            <button onClick={signOut}>Sign out</button>
+          </>) : (<>
+            <span className="sync-dot local" />
+            <button className="signin-btn" onClick={signIn}>Sign in with Google to sync</button>
+          </>)}
+        </div>
+      )}
+
+      {/* Storage toolbar */}
+      <div className="storage-toolbar">
+        {fileHandle ? (<>
+          <div className="storage-status"><span className="storage-dot connected" />Auto-saving to {fileName}</div>
+          <button className="storage-btn" onClick={disconnectFile}>Disconnect</button>
+        </>) : (<div className="storage-status"><span className="storage-dot disconnected" />localStorage{fbUser ? " + cloud" : ""}</div>)}
+        {hasFS && !fileHandle && (<>
+          <button className="storage-btn primary" onClick={connectFile}>Connect file</button>
+          <button className="storage-btn" onClick={reconnectFile}>Open existing</button>
+        </>)}
+        <button className="storage-btn" onClick={exportData}>Export</button>
+        <button className="storage-btn" onClick={() => importRef.current && importRef.current.click()}>Import</button>
+        <input ref={importRef} type="file" accept=".json" className="import-input" onChange={importData} />
+      </div>
+
+      {/* Stats */}
+      <div className="stats-bar">
+        <div className="stat-card">
+          <div className="stat-label">Progress</div>
+          <div className="stat-value">{pct}<span className="stat-unit">%</span></div>
+          <div className="progress-bar-bg"><div className="progress-bar-fill" style={{ width: `${pct}%` }} /></div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Completed</div>
+          <div className="stat-value">{done}<span className="stat-unit">/ {total}</span></div>
+        </div>
+        <div className="stat-card">
+          <div className="stat-label">Streak</div>
+          <div className="stat-value">{streak > 0 && <span className="streak-fire">{"\uD83D\uDD25"} </span>}{streak}<span className="stat-unit"> day{streak !== 1 ? "s" : ""}</span></div>
+          {(bestStreak || 0) > 0 && <div style={{ fontSize: 11, color: "var(--text-tertiary)", marginTop: 4 }}>Best: {bestStreak}</div>}
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="tabs">
+        <button className={`tab-btn ${tab === "today" ? "active" : ""}`} onClick={() => setTab("today")}>Today</button>
+        <button className={`tab-btn ${tab === "template" ? "active" : ""}`} onClick={() => setTab("template")}>Template</button>
+        <button className={`tab-btn ${tab === "weekly" ? "active" : ""}`} onClick={() => setTab("weekly")}>Progress</button>
+      </div>
+
+      {/* ═══════ TODAY TAB ═══════ */}
+      {tab === "today" && (<>
+        {nudgeBlocks.map(b => (
+          <div className="nudge-banner" key={b.id}>
+            <span style={{ fontSize: 18 }}>{"\u2600"}</span>
+            <span>You should be working on <strong>{b.title}</strong> right now!</span>
+          </div>
+        ))}
+        {todayBlocks.length > 0 && (
+          <div className="bulk-actions">
+            <button className="btn btn-sm btn-secondary" onClick={skipAllRemaining}>Skip all remaining</button>
+            <button className="btn btn-sm btn-secondary" onClick={resetToday}>Reset today</button>
+          </div>
+        )}
+        {visibleBlocks.length === 0 ? (
+          <div className="empty-state"><div className="empty-state-icon">{"\uD83D\uDCCB"}</div><div className="empty-state-text">{settings.hideCompleted && todayBlocks.length > 0 ? "All blocks completed or hidden!" : "No blocks for today yet."}</div></div>
+        ) : (
+          <div className="blocks-list">{renderBlocksWithGaps(todayBlocks, { isTemplate: false, onEdit: setEditBlock, onDelete: requestDelete, onMove: moveBlock })}</div>
+        )}
+        <button className="add-block-btn" onClick={() => setShowAddModal(true)}>+ Add time block</button>
+
+        {/* Daily reflection */}
+        <div className="reflection-section" style={{ marginTop: 20 }}>
+          <div className="form-label">Daily Reflection</div>
+          <textarea value={todayReflection} onChange={e => setReflection(e.target.value)} placeholder="What went well today? What would you adjust?" />
+        </div>
+      </>)}
+
+      {/* ═══════ TEMPLATE TAB ═══════ */}
+      {tab === "template" && (
+        <div className="template-section">
+          <div className="template-hint">Your template pre-populates each new day. Changes here won't affect today's schedule.</div>
+          {template.length === 0 ? (
+            <div className="empty-state"><div className="empty-state-icon">{"\uD83D\uDCDD"}</div><div className="empty-state-text">No template blocks yet.</div></div>
+          ) : (
+            <div className="blocks-list">{renderBlocksWithGaps(template, { isTemplate: true, onEdit: setEditTemplate, onDelete: requestDelete, onMove: moveTpl })}</div>
+          )}
+          <button className="add-block-btn" onClick={() => setShowAddTemplate(true)}>+ Add template block</button>
+        </div>
+      )}
+
+      {/* ═══════ PROGRESS TAB ═══════ */}
+      {tab === "weekly" && (<>
+        <div className="form-label" style={{ marginBottom: 10 }}>This Week</div>
+        <div className="weekly-grid">
+          {weekDays.map(d => (
+            <div key={d.key} className={`weekly-day ${d.key === tk ? "today" : ""}`}>
+              <div className="weekly-day-label">{d.date.toLocaleDateString("en-US",{weekday:"short"})}</div>
+              <div className="weekly-day-date">{d.date.getDate()}</div>
+              <div className="weekly-day-pct" style={{ color: d.total > 0 ? (d.pct >= 80 ? "var(--done)" : d.pct >= 40 ? "var(--accent)" : "var(--text-tertiary)") : "var(--text-tertiary)" }}>
+                {d.total > 0 ? `${d.pct}%` : "\u2014"}
+              </div>
+              <div className="weekly-day-bar"><div className="weekly-day-bar-fill" style={{ width: `${d.pct}%` }} /></div>
+            </div>
+          ))}
+        </div>
+
+        <div className="heatmap-label">Last 30 Days</div>
+        <div className="heatmap">
+          {heatmapCells.map(c => <div key={c.key} className={`heatmap-cell ${c.level}`} title={`${c.key}: ${c.pct >= 0 ? c.pct + "%" : "No data"}`} />)}
+        </div>
+
+        <div className="stats-bar" style={{ marginTop: 16 }}>
+          <div className="stat-card">
+            <div className="stat-label">Current Streak</div>
+            <div className="stat-value">{streak}<span className="stat-unit"> days</span></div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-label">Best Streak</div>
+            <div className="stat-value">{bestStreak || 0}<span className="stat-unit"> days</span></div>
+          </div>
+        </div>
+      </>)}
+
+      {/* ═══════ MODALS ═══════ */}
+      {editBlock && <BlockFormModal block={editBlock} title="Edit Block" onSave={saveEdit} onClose={() => setEditBlock(null)} increment={settings.minuteIncrement} />}
+      {showAddModal && <BlockFormModal title="New Time Block" onSave={addBlock} onClose={() => setShowAddModal(false)} increment={settings.minuteIncrement} />}
+      {editTemplate && <BlockFormModal block={editTemplate} title="Edit Template Block" onSave={saveTplEdit} onClose={() => setEditTemplate(null)} increment={settings.minuteIncrement} />}
+      {showAddTemplate && <BlockFormModal title="New Template Block" onSave={addTpl} onClose={() => setShowAddTemplate(false)} increment={settings.minuteIncrement} />}
+      {confirmDelete && <ConfirmModal message="This block will be permanently removed." onConfirm={confirmDeleteBlock} onCancel={() => setConfirmDelete(null)} />}
+      {showSettings && <SettingsPanel settings={settings} onUpdate={updateSettings} onClose={() => setShowSettings(false)} />}
+
+      {/* ═══════ FOCUS MODE ═══════ */}
+      {focusBlock && (
+        <div className="focus-overlay">
+          <button className="focus-exit" onClick={() => { setFocusBlockId(null); setPomoActive(false); stopAmbient(); }}>{"\u2715"} Exit Focus</button>
+          <div className="focus-card">
+            <div className="focus-title">{focusBlock.title}</div>
+            <div className="focus-time-label">{formatTime(focusBlock.startH, focusBlock.startM)} {"\u2014"} {formatTime(focusBlock.endH, focusBlock.endM)}</div>
+            {focusBlock.notes && <div className="focus-notes">{focusBlock.notes}</div>}
+            <div style={{ fontSize: 13, color: "var(--text-tertiary)", marginBottom: 20, fontStyle: "italic" }}>"{randomQuote}"</div>
+
+            {/* Pomodoro / Progress ring */}
+            {pomoActive ? (<>
+              <div className={`pomo-phase ${pomoPhase !== "work" ? "break-phase" : ""}`}>
+                {pomoPhase === "work" ? `Work ${"\u2014"} Interval ${pomoInterval + 1}` : pomoPhase === "break" ? "Short Break" : "Long Break"}
+              </div>
+              <ProgressRing percent={pomoPct} timeStr={pomoMinStr} label="remaining" />
+              <div className="pomo-controls">
+                <button className="btn btn-sm btn-secondary" onClick={() => setPomoPaused(p => !p)}>{pomoPaused ? "\u25B6 Resume" : "\u23F8 Pause"}</button>
+                <button className="btn btn-sm btn-secondary" onClick={() => { setPomoSeconds(0); setPomoPhase("work"); setPomoInterval(0); }}>Reset</button>
+                <button className="btn btn-sm btn-secondary" onClick={() => setPomoActive(false)}>Stop Pomodoro</button>
+              </div>
+            </>) : (<>
+              <ProgressRing percent={focusProgress.percent} timeStr={focusProgress.elapsed} label="elapsed" />
+              <button className="btn btn-sm btn-primary" style={{ marginBottom: 16 }} onClick={() => { setPomoActive(true); setPomoSeconds(0); setPomoPhase("work"); setPomoInterval(0); setPomoPaused(false); }}>
+                Start Pomodoro ({settings.pomoDuration}m)
+              </button>
+            </>)}
+
+            <div className="focus-actions">
+              {focusBlock.status !== STATUS.IN_PROGRESS && <button className="btn btn-primary" onClick={() => updateStatus(focusBlock.id, STATUS.IN_PROGRESS)}>{"\u25B6"} Start</button>}
+              <button className="btn btn-primary" style={{ background: "var(--done)" }} onClick={() => { updateStatus(focusBlock.id, STATUS.DONE); setFocusBlockId(null); setPomoActive(false); stopAmbient(); }}>{"\u2713"} Mark Done</button>
+              <button className="btn btn-secondary" onClick={() => { updateStatus(focusBlock.id, STATUS.SKIPPED); setFocusBlockId(null); setPomoActive(false); stopAmbient(); }}>Skip</button>
+            </div>
+
+            {/* Ambient Sounds */}
+            <div className="ambient-controls">
+              <div className="ambient-label">Ambient Sound</div>
+              <div className="ambient-btns">
+                <button className={`ambient-btn ${ambientType === "rain" ? "active" : ""}`} onClick={() => toggleAmbient("rain")}>
+                  <span className="ambient-icon">{"\uD83C\uDF27"}</span> Rain
+                </button>
+                <button className={`ambient-btn ${ambientType === "white" ? "active" : ""}`} onClick={() => toggleAmbient("white")}>
+                  <span className="ambient-icon">{"\uD83C\uDF2B"}</span> White Noise
+                </button>
+                <button className={`ambient-btn ${ambientType === "brown" ? "active" : ""}`} onClick={() => toggleAmbient("brown")}>
+                  <span className="ambient-icon">{"\uD83C\uDF3F"}</span> Brown Noise
+                </button>
+              </div>
+              {ambientType && (
+                <div className="volume-row">
+                  <span>Volume</span>
+                  <input type="range" className="volume-slider" min="0" max="1" step="0.05" value={ambientVol} onChange={e => changeAmbientVol(+e.target.value)} />
+                </div>
+              )}
+            </div>
+
+            <div className="focus-scratchpad">
+              <div className="focus-scratchpad-label">Quick Notes</div>
+              <textarea value={focusScratch} onChange={e => setFocusScratch(e.target.value)} placeholder="Jot down thoughts without leaving focus..." />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <Toast message={toast} id={toastId} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
